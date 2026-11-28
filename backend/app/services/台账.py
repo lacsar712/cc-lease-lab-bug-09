@@ -3,6 +3,8 @@ from __future__ import annotations
 from app.db import 连接
 from app.services import 校验, 说明
 
+生效状态SQL = 说明.生效状态SQL
+
 
 def 租约台账(池键: str | None = None) -> dict:
     conn = 连接()
@@ -22,10 +24,10 @@ def 租约台账(池键: str | None = None) -> dict:
                     "池键": p["池键"],
                     "名称": p["名称"],
                     "容量": p["容量"],
-                    "已占": p["已占"],
-                    "启用": bool(p["启用"]),
                     "状态分布": 状态分布,
                     "生效计数": 状态分布.get("生效中", 0) + 状态分布.get("已续约", 0),
+                    "已占": p["已占"],
+                    "启用": bool(p["启用"]),
                 }
             )
         return {"生成于": 校验.此刻(), "池数": len(明细), "明细": 明细}

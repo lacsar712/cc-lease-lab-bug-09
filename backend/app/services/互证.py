@@ -13,12 +13,19 @@ def 跑一次() -> dict:
         ).fetchone()[0]
         待回收 = conn.execute("SELECT COUNT(*) FROM 回收匣 WHERE 状态='待回收'").fetchone()[0]
         池已占合计 = conn.execute("SELECT COALESCE(SUM(已占),0) FROM 资源池").fetchone()[0]
+        统计成功数 = 说明.成功生效数(conn)
         占用按租约 = conn.execute(
             "SELECT COUNT(*) FROM 租约 WHERE 状态 IN ('生效中','已续约','待生效')"
         ).fetchone()[0]
         差异 = []
+        统计一致 = 统计成功数 == 生效
+        if not 统计一致:
+            差异.append(f"统计成功数 {统计成功数} 与生效中数 {生效} 不一致")
         if int(池已占合计) != int(占用按租约):
             差异.append(f"池已占合计 {池已占合计} 与未回收租约数 {占用按租约} 不一致")
+        # 统计口径独立核对：成功数若被双计，必然超过池已占合计。
+        if 统计成功数 > int(池已占合计):
+            差异.append(f"统计成功数 {统计成功数} 超过池已占合计 {池已占合计}，疑似双计超额")
         禁用池租约 = conn.execute(
             """SELECT l.租约号 FROM 租约 l JOIN 资源池 p ON l.池键=p.池键
                WHERE p.启用=0 AND l.状态 IN ('生效中','已续约')"""
@@ -59,6 +66,8 @@ def 跑一次() -> dict:
             "待回收数": 待回收,
             "池已占合计": 池已占合计,
             "按租约计占用": 占用按租约,
+            "统计成功数": 统计成功数,
+            "统计一致": 统计一致,
         }
         return 明细
     finally:

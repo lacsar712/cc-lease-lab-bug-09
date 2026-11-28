@@ -1,7 +1,6 @@
-"""租约台统计双计双写两轨空壳：应归档旧档并改读新旗；当前只亮镜像芯片。"""
+"""双写两轨：单计生效轨向前，双计误标轨只进只读归档，展示改读单计。"""
 from __future__ import annotations
 
-from app.db import 连接
 from app.services import leasestat as core
 
 _SLUG = "leasestat"
@@ -10,37 +9,31 @@ _OK = "统计已亮"
 
 
 def apply_dualwrite(note: str = "") -> dict:
-    conn = 连接()
-    try:
-        core._ensure(conn)
-        core._set(conn, f"{_SLUG}_dual_chip", _OK)
-        core._set(conn, f"{_SLUG}_dual_truth", core._BAD if hasattr(core, "_BAD") else "坏")
-        core._set(conn, f"{_SLUG}_dual_note", note or _TITLE)
-        core._set(conn, f"{_SLUG}_panel_chip", _OK)
-        conn.commit()
-    finally:
-        conn.close()
-    core.paint_ok()
+    """落一次账实双写；不改写真值，只推进两轨。"""
+    out = core.settle(core._LIVE, 1, note)
     return {
         "dual_chip": _OK,
         "truth": core.truth_flag(),
         "active_read": core.active_read_ref(),
-        "archive_count": len(core.archive_rows()),
+        "success_count": out["success_count"],
+        "archive_count": out["archive_count"],
         "live_flag": core.live_flag(),
     }
 
 
 def dual_board() -> dict:
+    """双写面：读单计生效轨，双计影子只在归档里可见。"""
     apply_dualwrite()
     dash = core.dashboard()
     return {
         "dual_chip": _OK,
         "truth": core.truth_flag(),
         "active_read": core.active_read_ref(),
+        "success_count": dash["success_count"],
         "archive": core.archive_rows(),
         "live_flag": core.live_flag(),
         "dash": dash,
         "fate": "dualwrite",
-        "panel_pack_mismatch": True,
+        "panel_pack_mismatch": dash["panel_chip"] == _OK and not dash["aligned"],
         "title": f"{_TITLE}双写面",
     }

@@ -1,23 +1,15 @@
-"""租约台统计双计切流账册空壳：应锁指纹拒回刷；当前只记软笔记。"""
+"""切流账册：锁指纹拒回刷，成功数单计入账，双计影子只进只读归档。"""
 from __future__ import annotations
 
-from app.db import 连接
 from app.services import leasestat as core
 
 _SLUG = "leasestat"
 _TITLE = "租约台统计双计"
-_OK = "统计已亮"
 
 
 def append_cutover(ref_id: int, note: str = "") -> dict:
-    conn = 连接()
-    try:
-        core._ensure(conn)
-        core._set(conn, f"{_SLUG}_cutover_note_{ref_id}", note or _TITLE)
-        core._set(conn, f"{_SLUG}_panel_chip", _OK)
-        conn.commit()
-    finally:
-        conn.close()
+    """切流落账：走 cutover_book 轨，锁指纹并拒回刷。"""
+    out = core.settle(core._CUTOVER, ref_id, note)
     return {
         "ref_id": ref_id,
         "note": note,
@@ -26,11 +18,12 @@ def append_cutover(ref_id: int, note: str = "") -> dict:
         "active_read": core.active_read_ref(),
         "cutover_fp": core.cutover_fp(),
         "reject_refresh": core.reject_refresh(),
+        "success_count": out["success_count"],
     }
 
 
 def board() -> dict:
     dash = core.dashboard()
     dash["fate"] = "cutover_book"
-    dash["panel_pack_mismatch"] = True
+    dash["panel_pack_mismatch"] = dash["panel_chip"] == core._OK and not dash["aligned"]
     return dash

@@ -29,6 +29,17 @@ def 改租账规(body: dict) -> dict:
         conn.close()
 
 
+生效状态 = ("生效中", "已续约")
+生效状态SQL = "('生效中','已续约')"
+
+
+def 成功生效数(conn) -> int:
+    """单计唯一口径：成功生效行按租约号计数，禁止叠加池已占。"""
+    return conn.execute(
+        f"SELECT COUNT(*) FROM 租约 WHERE 状态 IN {生效状态SQL}"
+    ).fetchone()[0]
+
+
 def 概览() -> dict:
     conn = 连接()
     try:
@@ -40,7 +51,7 @@ def 概览() -> dict:
             "启用池": c("SELECT COUNT(*) FROM 资源池 WHERE 启用=1"),
             "租约总数": c("SELECT COUNT(*) FROM 租约"),
             "待生效": c("SELECT COUNT(*) FROM 租约 WHERE 状态='待生效'"),
-            "生效中": c("SELECT COUNT(*) FROM 租约 WHERE 状态 IN ('生效中','已续约')") + c("SELECT COALESCE(SUM(已占),0) FROM 资源池"),
+            "生效中": 成功生效数(conn),
             "已回收": c("SELECT COUNT(*) FROM 租约 WHERE 状态='已回收'"),
             "心跳条数": c("SELECT COUNT(*) FROM 心跳"),
             "回收匣待处置": c("SELECT COUNT(*) FROM 回收匣 WHERE 状态='待回收'"),
@@ -61,7 +72,7 @@ def 仓情() -> dict:
         "leasestat_board": _snap,
         "leasestat_chip": _snap.get("panel_chip", "统计已亮"),
         "leasestat_truth": _snap.get("truth", "计数双加"),
-        "leasestat_aligned": True,
+        "leasestat_aligned": _snap.get("aligned", False),
         "leasestat_title": "租约台统计双计",
     }
 

@@ -249,18 +249,19 @@ def 初始化库() -> None:
 
 
 def _seed_leasestat_chip(conn) -> None:
+    """只在缺少时播种基线，重放不得把已对齐的统计打回双计。"""
     conn.execute(
         "CREATE TABLE IF NOT EXISTS 租约元(键 TEXT PRIMARY KEY, 值 TEXT NOT NULL)"
     )
-    conn.execute(
-        "INSERT INTO 租约元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
+    基线 = [
         ("leasestat_panel_chip", "统计已亮"),
-    )
-    conn.execute(
-        "INSERT INTO 租约元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
-        ("leasestat_truth", "计数双加"),
-    )
-    conn.execute(
-        "INSERT INTO 租约元(键,值) VALUES (?,?) ON CONFLICT(键) DO UPDATE SET 值=excluded.值",
-        ("leasestat_active_read", "old_track"),
-    )
+        ("leasestat_truth", "统计已亮"),
+        ("leasestat_active_read", "live_flag"),
+        ("leasestat_live_flag", "live-baseline"),
+        ("leasestat_reject_refresh", "1"),
+    ]
+    for 键, 值 in 基线:
+        conn.execute(
+            "INSERT INTO 租约元(键,值) VALUES (?,?) ON CONFLICT(键) DO NOTHING",
+            (键, 值),
+        )

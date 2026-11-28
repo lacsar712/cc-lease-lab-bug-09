@@ -9,7 +9,9 @@ from pathlib import Path
 
 def 连接() -> sqlite3.Connection:
     数据目录.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(库路径, check_same_thread=False)
+    # timeout：两路刷新同时写时等锁而非立刻抛 database is locked。
+    conn = sqlite3.connect(库路径, timeout=30, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 30000")
     return conn

@@ -19,7 +19,8 @@
   if (台账.length) {
     const tip = document.createElement('p');
     tip.className = '说明';
-    tip.textContent = '活跃租户前三：' + 台账.slice(0, 3).map((t) => t.租户 + '(' + t.活跃数 + ')').join('、');
+    const 概览 = await 租约台.getJSON('/api/概览');
+    tip.textContent = '成功生效 ' + 概览.生效中 + ' 条 · ' + 台账.slice(0, 3).map((t) => t.租户 + '(' + t.活跃数 + ')').join('、');
     document.querySelector('.页头').appendChild(tip);
   }
   document.getElementById('互证钮').onclick = async () => {
